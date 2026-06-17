@@ -1,0 +1,56 @@
+name: Validate Issue
+
+on:
+  issues:
+    types:
+      - opened
+      - edited
+
+permissions:
+  issues: write
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Validate Issue
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const issue = context.payload.issue;
+
+            const hasAssignee =
+              issue.assignees &&
+              issue.assignees.length > 0;
+
+            const hasLabel =
+              issue.labels &&
+              issue.labels.length > 0;
+
+            let messages = [];
+
+            if (!hasAssignee) {
+              messages.push("担当者を設定してください");
+            }
+
+            if (!hasLabel) {
+              messages.push("ラベルを設定してください（機能 / 改善 / バグ）");
+            }
+
+            if (messages.length > 0) {
+
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                labels: ['ラベル/担当者が未設定']
+              });
+
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                body: messages.join('\n')
+              });
+            }
